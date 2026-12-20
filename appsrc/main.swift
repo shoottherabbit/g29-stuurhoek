@@ -1,5 +1,6 @@
 import Cocoa
 import WebKit
+import Sparkle
 
 let PORT = 8029
 let URL_STR = "http://127.0.0.1:\(PORT)"
@@ -87,6 +88,9 @@ func ensureServer() {
     do { try p.run(); serverProc = p } catch {}
 }
 
+// Sparkle: controleert op updates (feed staat in Info.plist) en toont de standaard-updatevensters.
+let updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+
 class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
     var window: NSWindow!
     var web: WKWebView!
@@ -144,6 +148,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDe
         let main = NSMenu()
         let appItem = NSMenuItem(); main.addItem(appItem)
         let appMenu = NSMenu(); appItem.submenu = appMenu
+        let upd = NSMenuItem(title: "Zoek naar updates\u{2026}", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
+        upd.target = updaterController
+        appMenu.addItem(upd)
+        appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Verberg G29 Stuur", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Stop G29 Stuur", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
