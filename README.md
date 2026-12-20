@@ -29,11 +29,11 @@ Open daarna http://127.0.0.1:8029. Sluit G HUB eerst af, anders kan het je inste
 ./build_app.sh             # maakt "G29 Stuur.app"; heeft Xcode command line tools nodig
 ```
 Het icoon wordt getekend uit `appsrc/wheel.svg`.
-`./build_app.sh` (zonder argument) maakt een dev-app die de `.venv` in deze map gebruikt; `./build_app.sh release` maakt een zelfstandige app.
+`./build_app.sh` maakt de zelfstandige app (Swift, `appsrc/`). `server.py` is de oorspronkelijke Python-versie, handig voor ontwikkelen of als je het stuur zonder app wilt aansturen.
 
 ## Downloaden (dmg)
 Onder **Releases** staat `G29-Stuur.dmg`. Sleep de app naar Programma's. Niet door Apple ondertekend: klik de eerste keer met rechts en kies Open.
-De eerste keer installeert de app zelf `hidapi` (internet en Xcode command line tools nodig). Instellingen worden alleen teruggezet zolang de app open is.
+Vanaf 1.3 heeft de app niets extra's nodig (geen Python, geen Xcode command line tools, geen internet): hij praat zelf met het stuur. Instellingen worden alleen teruggezet zolang de app open is. De app update zichzelf via Sparkle.
 `./make_dmg.sh` bouwt de dmg opnieuw.
 
 ## Licentie

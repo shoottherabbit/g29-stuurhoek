@@ -4,7 +4,6 @@ import Sparkle
 
 let PORT = 8029
 let URL_STR = "http://127.0.0.1:\(PORT)"
-let PROJECT = ProcessInfo.processInfo.environment["G29_PROJECT"] ?? "__PROJECT__"
 
 func serverUp() -> Bool {
     guard let url = URL(string: URL_STR + "/api/status") else { return false }
@@ -18,74 +17,14 @@ func serverUp() -> Bool {
     return ok
 }
 
-var serverProc: Process?
 var statusHandler: ((String) -> Void)?
+let embeddedServer = LocalServer()
 
-let SUPPORT = FileManager.default.homeDirectoryForCurrentUser
-    .appendingPathComponent("Library/Application Support/G29 Stuur").path
-
-/// Voert een commando uit en geeft (status, uitvoer) terug; uitvoer gaat ook naar install.log.
-func run(_ exe: String, _ args: [String], cwd: String? = nil) -> (Int32, String) {
-    let p = Process()
-    p.executableURL = URL(fileURLWithPath: exe)
-    p.arguments = args
-    if let c = cwd { p.currentDirectoryURL = URL(fileURLWithPath: c) }
-    let pipe = Pipe()
-    p.standardOutput = pipe
-    p.standardError = pipe
-    do { try p.run() } catch { return (-1, "Kon \(exe) niet starten: \(error.localizedDescription)") }
-    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-    p.waitUntilExit()
-    let out = String(data: data, encoding: .utf8) ?? ""
-    let line = "$ \(exe) \(args.joined(separator: " "))\n(status \(p.terminationStatus))\n\(out)\n"
-    if let h = FileHandle(forWritingAtPath: SUPPORT + "/install.log") {
-        h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); h.closeFile()
-    }
-    return (p.terminationStatus, out)
-}
-
-/// Zoekt Python + server.py: eerst een dev-omgeving in de projectmap, anders de gebundelde server.
-func ensureServer() {
+/// Start de ingebouwde stuurserver, tenzij er al een server op de poort antwoordt (bijv. de ontwikkel-LaunchAgent).
+func startEmbeddedServer() {
     if serverUp() { return }
-    let fm = FileManager.default
-    var python = SUPPORT + "/venv/bin/python"
-    var script = (Bundle.main.resourcePath ?? "") + "/server.py"
-    var cwd = SUPPORT
-    let devPy = PROJECT + "/.venv/bin/python"
-    if fm.fileExists(atPath: devPy) && fm.fileExists(atPath: PROJECT + "/server.py") {
-        python = devPy; script = PROJECT + "/server.py"; cwd = PROJECT
-    } else if !fm.fileExists(atPath: python) {
-        // Eerste keer: maak een eigen omgeving met hidapi (heeft internet en de Xcode command line tools nodig).
-        statusHandler?("Eerste keer instellen: onderdelen worden geinstalleerd (ongeveer een halve minuut)...")
-        try? fm.createDirectory(atPath: SUPPORT, withIntermediateDirectories: true)
-        FileManager.default.createFile(atPath: SUPPORT + "/install.log", contents: Data())
-        var fout = ""
-        let r1 = run("/usr/bin/python3", ["-m", "venv", SUPPORT + "/venv"])
-        var ok = r1.0 == 0
-        if !ok { fout = r1.1 }
-        if ok {
-            let r2 = run(SUPPORT + "/venv/bin/python", ["-m", "pip", "install", "--disable-pip-version-check", "hidapi"])
-            ok = r2.0 == 0
-            if !ok { fout = r2.1 }
-        }
-        if !ok {
-            try? fm.removeItem(atPath: SUPPORT + "/venv")
-            let tail = fout.split(separator: "\n").suffix(12).joined(separator: "\n")
-            statusHandler?("Installeren mislukt.\n\nControleer je internetverbinding en installeer de Xcode command line tools (Terminal: xcode-select --install). Start de app daarna opnieuw.\n\nFoutmelding:\n\(tail.isEmpty ? "(geen uitvoer)" : tail)\n\nVolledig logboek: \(SUPPORT)/install.log")
-            return
-        }
-    }
-    let p = Process()
-    p.executableURL = URL(fileURLWithPath: python)
-    p.arguments = [script]
-    p.currentDirectoryURL = URL(fileURLWithPath: cwd)
-    var env = ProcessInfo.processInfo.environment
-    env["G29_DATA"] = SUPPORT
-    if cwd == PROJECT { env.removeValue(forKey: "G29_DATA") }
-    p.environment = env
-    p.standardOutput = FileHandle.nullDevice
-    p.standardError = FileHandle.nullDevice
-    do { try p.run(); serverProc = p } catch {}
+    DispatchQueue.main.sync { G29.shared.start() }
+    embeddedServer.start(port: UInt16(PORT)) { msg in statusHandler?(msg) }
 }
 
 // Sparkle: controleert op updates (feed staat in Info.plist) en toont de standaard-updatevensters.
@@ -121,7 +60,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDe
             }
         }
         DispatchQueue.global().async {
-            ensureServer()
+            startEmbeddedServer()
             for _ in 0..<40 { if serverUp() { break }; Thread.sleep(forTimeInterval: 0.5) }
             DispatchQueue.main.async { if serverUp() { self.load() } }
         }
@@ -163,7 +102,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDe
     @objc func reload() { web.reload() }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
-    func applicationWillTerminate(_ n: Notification) { /* LaunchAgent-server blijft draaien; eigen proces alleen stoppen als wij het startten */ serverProc?.terminate() }
+    func applicationWillTerminate(_ n: Notification) {}
 }
 
 let app = NSApplication.shared
