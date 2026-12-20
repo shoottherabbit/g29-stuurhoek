@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G29 Stuurinstellingen</title>
+<style>
+  :root { --bg:#000; --panel:#1a1a1a; --line:#2c2c2c; --text:#f2f2f2; --mute:#9a9a9a; --blue:#16a4e8; --blue-dim:#14506f;
+          --ok:#3ecf8e; --err:#ff6b6b; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 "Avenir Next", "Segoe UI", -apple-system, system-ui, sans-serif; overflow:hidden; }
+  .app { display:grid; grid-template-columns:80px 400px 1fr; grid-template-rows:96px 1fr; height:100%; }
+
+  .top { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; padding:0 24px; }
+  .profile small { display:block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--text); }
+  .profile b { color:var(--blue); font-weight:500; font-size:17px; letter-spacing:.04em; }
+  .status { display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--mute); }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--err); } .dot.on { background:var(--ok); }
+
+  .rail { background:var(--bg); display:flex; flex-direction:column; padding-top:24px; }
+  .rail div { height:70px; display:grid; place-items:center; background:var(--panel); }
+  .rail div.on { background:var(--blue); }
+  .rail svg { width:34px; height:34px; stroke:#fff; fill:none; stroke-width:2; }
+
+  .panel { background:var(--panel); padding:22px 20px; overflow-y:auto; border-radius:2px; }
+  .panel h1 { font-size:26px; font-weight:500; margin:0 0 26px; letter-spacing:.02em; }
+  .ctl { margin-bottom:26px; }
+  .ctl label.t { display:block; font-size:13px; letter-spacing:.1em; text-transform:uppercase; color:#d0d0d0; }
+  .row { display:flex; align-items:center; gap:14px; }
+  .row input[type=range] { flex:1; }
+  output { min-width:42px; text-align:right; font-weight:700; font-size:16px; font-variant-numeric:tabular-nums; }
+  input[type=range] { -webkit-appearance:none; appearance:none; height:3px; background:#3a3a3a; outline:none; margin:16px 0; border-radius:2px; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; height:16px; border-radius:50%; background:#fff; cursor:pointer; }
+  input[type=range]:disabled { opacity:.35; }
+  .check { display:flex; gap:12px; align-items:flex-start; cursor:pointer; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:#d8d8d8; margin-bottom:26px; }
+  .check input { appearance:none; -webkit-appearance:none; width:18px; height:18px; border:2px solid #bbb; margin:0; flex:none; background:transparent; cursor:pointer; }
+  .check input:checked { background:var(--blue); border-color:var(--blue); box-shadow:inset 0 0 0 3px var(--panel); }
+  .btn { display:block; width:100%; padding:12px; background:#3a3a3a; color:#fff; border:0; font:inherit; font-size:13px; letter-spacing:.1em;
+         text-transform:uppercase; cursor:pointer; margin-top:10px; }
+  .btn:hover:not(:disabled) { background:#4a4a4a; } .btn:disabled { opacity:.4; cursor:default; }
+  .hint { color:var(--mute); font-size:12px; margin:6px 0 0; line-height:1.45; }
+  .tag { color:#f5b84b; font-size:11px; letter-spacing:.06em; margin-left:6px; }
+  .sep { border-top:1px solid var(--line); margin:8px 0 22px; }
+  #msg { min-height:20px; font-size:13px; margin-top:14px; } #msg.ok { color:var(--ok); } #msg.err { color:var(--err); }
+
+  .stage { display:flex; flex-direction:column; align-items:center; padding:2% 3% 3%; min-width:0; overflow:hidden; }
+  .gauge { position:relative; width:min(100%, 820px); text-align:center; }
+  .gauge svg { width:100%; display:block; }
+  .bigval { font-size:44px; font-weight:600; line-height:1; margin-bottom:6px; }
+  .pointer { width:0; height:0; margin:0 auto 4px; border-left:9px solid transparent; border-right:9px solid transparent; border-top:11px solid #fff; }
+  .arcwrap { position:relative; }
+  .caption { position:absolute; left:0; right:0; top:38%; color:var(--blue); letter-spacing:.14em; font-size:13px; text-transform:uppercase; }
+  .caption b { display:block; font-weight:400; font-size:15px; }
+  .dbg { color:#6f7785; font:11px/1.4 ui-monospace, Menlo, monospace; margin:8px 0 0; max-width:100%; white-space:pre-wrap; text-align:left; }
+  .live { color:var(--mute); font-size:12px; margin:10px 0 0; text-align:center; }
+  .wheelwrap { width:min(52%, 440px, 52vh); margin-top:2%; }
+  .wheelwrap svg { width:100%; height:auto; display:block; transition:transform .5s cubic-bezier(.2,.8,.2,1); transform-origin:50% 50%; }
+  @media (max-width:1000px) {
+    body { overflow:auto; } .app { display:block; height:auto; }
+    .top { height:80px; } .rail { display:none; }
+    .stage { order:-1; } .app { display:flex; flex-direction:column; }
+    .top { order:-2; } .panel { border-radius:0; }
+    .wheelwrap { width:min(60%, 360px); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="profile"><small>G29 Stuurinstellingen</small><b>Lokale app</b></div>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">Zoeken naar stuur…</span></div>
+  </div>
+
+  <nav class="rail" aria-hidden="true">
+    <div class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h5l1.5 2h5l1.5-2h5M12 14v7"/></svg></div>
+  </nav>
+
+  <section class="panel">
+    <h1>Stuurwiel</h1>
+
+    <div class="ctl">
+      <label class="t" for="range">Draaibereik</label>
+      <div class="row"><input type="range" id="range" min="40" max="900" step="10" value="400"><output id="rangeV">400</output></div>
+    </div>
+
+    <div class="ctl">
+      <label class="t" for="sens">Gevoeligheid <span class="tag">alleen in G HUB</span></label>
+      <div class="row"><input type="range" id="sens" min="0" max="100" value="50" disabled><output>50</output></div>
+      <p class="hint">Dit regelt G HUB in software. Het stuur heeft hier geen commando voor.</p>
+    </div>
+
+    <div class="ctl">
+      <label class="t" for="ac">Sterkte centreerveer</label>
+      <div class="row"><input type="range" id="ac" min="0" max="100" value="20"><output id="acV">20</output></div>
+    </div>
+
+    <label class="check"><input type="checkbox" id="acOn"> <span>Centreerveer in spellen zonder force feedback</span></label>
+
+    <div class="ctl">
+      <label class="t" for="fric">Wrijving</label>
+      <div class="row"><input type="range" id="fric" min="0" max="100" value="50"><output id="fricV">50</output></div>
+    </div>
+
+    <button class="btn" id="resetBtn" disabled>Standaardinstellingen herstellen</button>
+    <div class="sep" style="margin-top:22px"></div>
+    <button class="btn" id="calGo" disabled>Test: kalibratie starten</button>
+    <p class="hint">Het stuur draait zelf naar de aanslagen. Houd het niet vast. Zet het draaibereik daarna opnieuw.</p>
+    <p id="msg" role="status"></p>
+  </section>
+
+  <main class="stage">
+    <div class="gauge">
+      <div class="bigval" id="bigVal">0</div>
+      <div class="pointer"></div>
+      <div class="arcwrap">
+        <svg id="arc" viewBox="0 0 800 240" aria-hidden="true"></svg>
+        <div class="caption"><b id="capVal">400</b>Draaibereik</div>
+      </div>
+    </div>
+    <div class="wheelwrap"><svg id="wheelImg" viewBox="0 0 500 500" role="img" aria-label="Racestuur">
+        <defs>
+          <radialGradient id="wg-hub" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#3a3d44"/><stop offset="1" stop-color="#16171a"/></radialGradient>
+          <linearGradient id="wg-spoke" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d939c"/><stop offset="1" stop-color="#3b3f46"/></linearGradient>
+          <linearGradient id="wg-pad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d7dbe0"/><stop offset="1" stop-color="#7d838c"/></linearGradient>
+        </defs>
+        <!-- buitenste ring -->
+        <circle cx="250" cy="250" r="226" fill="none" stroke="#0b0b0d" stroke-width="46"/>
+        <circle cx="250" cy="250" r="226" fill="none" stroke="#1e1f23" stroke-width="40"/>
+        <circle cx="250" cy="250" r="226" fill="none" stroke="#2a2c31" stroke-width="3" stroke-dasharray="6 5" opacity=".8"/>
+        <circle cx="250" cy="250" r="205" fill="none" stroke="#3a3d44" stroke-width="1.5"/>
+        <!-- blauwe markering bovenaan -->
+        <rect x="237" y="10" width="26" height="62" rx="3" fill="#169be6"/>
+        <rect x="237" y="10" width="26" height="62" rx="3" fill="none" stroke="#0b6ca6" stroke-width="1.5"/>
+        <!-- spaken -->
+        <path d="M95 300 Q250 250 405 300 L392 352 Q250 320 108 352 Z" fill="url(#wg-spoke)" stroke="#23252a" stroke-width="2"/>
+        <path d="M232 292 L268 292 L276 430 Q250 438 224 430 Z" fill="url(#wg-spoke)" stroke="#23252a" stroke-width="2"/>
+        <!-- hub -->
+        <circle cx="250" cy="262" r="92" fill="url(#wg-hub)" stroke="#0d0e10" stroke-width="3"/>
+        <circle cx="250" cy="262" r="70" fill="#101114" stroke="#4a4e56" stroke-width="2"/>
+        <circle cx="250" cy="262" r="58" fill="none" stroke="#169be6" stroke-width="2" opacity=".7"/>
+        <!-- stuuricoon in hub -->
+        <g fill="none" stroke="#e8edf2" stroke-width="5" stroke-linecap="round">
+          <circle cx="250" cy="262" r="30"/>
+          <path d="M220 262 H236 M264 262 H280 M250 292 V272"/>
+        </g>
+        <circle cx="250" cy="262" r="6" fill="#e8edf2"/>
+        <!-- knoppen links/rechts -->
+        <circle cx="168" cy="244" r="20" fill="#16171a" stroke="#4a4e56" stroke-width="2"/>
+        <path d="M168 232 v24 M156 244 h24" stroke="#8d939c" stroke-width="3" stroke-linecap="round"/>
+        <g fill="#16171a" stroke="#4a4e56" stroke-width="2">
+          <circle cx="340" cy="232" r="9"/><circle cx="364" cy="252" r="9"/><circle cx="316" cy="252" r="9"/><circle cx="340" cy="272" r="9"/>
+        </g>
+        <!-- rode draaiknop -->
+        <circle cx="338" cy="330" r="26" fill="#c62a2a" stroke="#7d1717" stroke-width="3"/>
+        <circle cx="338" cy="330" r="14" fill="none" stroke="#ef6a6a" stroke-width="2"/>
+        <!-- blauwe ledjes -->
+        <g fill="#169be6"><rect x="146" y="300" width="12" height="8" rx="2"/><rect x="342" y="300" width="12" height="8" rx="2"/></g>
+        <!-- schakelflippers achter het stuur -->
+        <path d="M62 150 Q44 215 70 282 L96 268 Q80 215 90 170 Z" fill="url(#wg-pad)" stroke="#4a4e56" stroke-width="2"/>
+        <path d="M438 150 Q456 215 430 282 L404 268 Q420 215 410 170 Z" fill="url(#wg-pad)" stroke="#4a4e56" stroke-width="2"/>
+      </svg></div>
+    <pre class="dbg" id="dbg"></pre>
+    <p class="live" id="live">Draai het stuur of druk op een knop, dan verschijnt de live stand hier.</p>
+  </main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const range = $('range'), ac = $('ac'), fric = $('fric'), msg = $('msg');
+const goButtons = ['resetBtn', 'calGo'];
+let connected = false, loading = true;
+
+// Boog met streepjes (zoals G HUB): blauw binnen het ingestelde bereik
+const arc = $('arc'), N = 81, SPAN = 47, CX = 400, CY = 585, R = 545;
+const ticks = [];
+for (let i = 0; i < N; i++) {
+  const a = (-SPAN + (2 * SPAN * i) / (N - 1)) * Math.PI / 180;
+  const mid = Math.abs(i - (N - 1) / 2);
+  const len = mid < 4 ? 46 : mid < 8 ? 36 : 26;
+  const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  l.setAttribute('x1', CX + Math.sin(a) * R);         l.setAttribute('y1', CY - Math.cos(a) * R);
+  l.setAttribute('x2', CX + Math.sin(a) * (R - len)); l.setAttribute('y2', CY - Math.cos(a) * (R - len));
+  l.setAttribute('stroke-width', mid < 4 ? 7 : 4); l.setAttribute('stroke-linecap', 'butt');
+  arc.appendChild(l); ticks.push({ l, a: Math.abs((-SPAN + (2 * SPAN * i) / (N - 1))) });
+}
+function paint() {
+  const v = +range.value;
+  $('rangeV').textContent = v; $('capVal').textContent = v;
+  const lim = Math.max(8, SPAN * v / 900);
+  ticks.forEach(t => t.l.setAttribute('stroke', t.a <= lim ? '#16a4e8' : '#14506f'));
+}
+range.addEventListener('input', paint);
+
+// Doorsturen naar het stuur: bij loslaten van een schuif (zoals in G HUB)
+async function post(url, body, okText) {
+  msg.className = ''; msg.textContent = 'Bezig…';
+  try {
+    const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (j.ok) { msg.className = 'ok'; msg.textContent = okText; } else { msg.className = 'err'; msg.textContent = j.error; }
+  } catch { msg.className = 'err'; msg.textContent = 'Server niet bereikbaar'; }
+  status();
+}
+const sendRange = () => post('/api/range', { value: +range.value }, `Draaibereik verstuurd: ${range.value}°. Controleer in Trackmania.`);
+const sendAc = () => post('/api/autocenter', { enabled: $('acOn').checked, value: +ac.value },
+  $('acOn').checked ? `Centreerveer verstuurd: ${ac.value}%.` : 'Centreerveer uitgezet.');
+const sendFric = () => post('/api/friction', { value: +fric.value }, `Wrijving verstuurd: ${fric.value}%.`);
+
+range.addEventListener('change', sendRange);
+ac.addEventListener('input', () => $('acV').textContent = ac.value);
+ac.addEventListener('change', () => { if ($('acOn').checked) sendAc(); });
+$('acOn').addEventListener('change', sendAc);
+fric.addEventListener('input', () => $('fricV').textContent = fric.value);
+fric.addEventListener('change', sendFric);
+
+$('resetBtn').addEventListener('click', async () => {
+  range.value = 900; ac.value = 20; $('acV').textContent = '20'; $('acOn').checked = false; fric.value = 50; $('fricV').textContent = '50';
+  paint();
+  await post('/api/range', { value: 900 }, '');
+  await post('/api/autocenter', { enabled: false, value: 20 }, 'Standaard hersteld: 900°, centreerveer uit.');
+});
+$('calGo').addEventListener('click', async () => {
+  if (!confirm('Het stuur gaat zelf draaien. Houd het niet vast. Doorgaan?')) return;
+  $('calGo').disabled = true;
+  await post('/api/calibrate', {}, 'Kalibratie klaar. Zet het draaibereik opnieuw en test het stuur.');
+});
+
+async function status() {
+  try {
+    const s = await (await fetch('/api/status')).json();
+    connected = s.connected;
+    $('dot').classList.toggle('on', connected);
+    $('statusText').textContent = connected ? 'G29 verbonden' : 'G29 niet gevonden';
+  } catch { connected = false; $('statusText').textContent = 'Server niet bereikbaar'; }
+  goButtons.forEach(i => $(i).disabled = !connected);
+}
+// Live stand van het stuur via de Gamepad API van de browser
+let pad = null;
+function findPad() {
+  const all = [...(navigator.getGamepads?.() || [])].filter(Boolean);
+  $('dbg').textContent = all.length
+    ? all.map(g => `#${g.index} ${g.id}\nassen: ${g.axes.map(x => x.toFixed(2)).join(' ')}`).join('\n')
+    : 'Geen gamepad gezien door de browser (druk op een stuurknop of draai het stuur).';
+  return all.find(g => /046d|c24f|G29|Driving Force|Logitech/i.test(g.id)) || all[0] || null;
+}
+function loop() {
+  const g = findPad();
+  if (g) {
+    const a = g.axes[0];                       // stuuras: -1 .. +1
+    const deg = a * (+range.value) / 2;       // volle uitslag = halve bereik per kant
+    $('wheelImg').style.transition = 'none';
+    $('wheelImg').style.transform = `rotate(${deg}deg)`;
+    $('bigVal').textContent = Math.round(deg);
+    $('live').textContent = `Live: stuuras ${a.toFixed(3)} · ${Math.round(deg)}° (bij bereik ${range.value}°)`;
+  } else if (!pad) {
+    $('bigVal').textContent = 0;
+  }
+  pad = g;
+  requestAnimationFrame(loop);
+}
+addEventListener('gamepadconnected', () => {});
+requestAnimationFrame(loop);
+// Opgeslagen waarden terugzetten in de schuiven
+(async () => {
+  try {
+    const st = await (await fetch('/api/settings')).json();
+    if (st.range) range.value = st.range;
+    if (st.friction !== undefined) { fric.value = st.friction; $('fricV').textContent = st.friction; }
+    if (st.autocenter) { ac.value = st.autocenter.value; $('acV').textContent = st.autocenter.value; $('acOn').checked = st.autocenter.enabled; }
+    paint();
+  } catch {}
+})();
+paint(); status(); setInterval(status, 4000);
+</script>
+</body>
+</html>

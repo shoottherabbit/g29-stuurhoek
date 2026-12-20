@@ -1,0 +1,7 @@
+.venv/
+g29.log
+settings.json
+wheel.png
+*.app/
+__pycache__/
+.DS_Store
