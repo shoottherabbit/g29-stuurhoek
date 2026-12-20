@@ -23,17 +23,24 @@ var statusHandler: ((String) -> Void)?
 let SUPPORT = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent("Library/Application Support/G29 Stuur").path
 
-@discardableResult
-func run(_ exe: String, _ args: [String], cwd: String? = nil) -> Int32 {
+/// Voert een commando uit en geeft (status, uitvoer) terug; uitvoer gaat ook naar install.log.
+func run(_ exe: String, _ args: [String], cwd: String? = nil) -> (Int32, String) {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: exe)
     p.arguments = args
     if let c = cwd { p.currentDirectoryURL = URL(fileURLWithPath: c) }
-    p.standardOutput = FileHandle.nullDevice
-    p.standardError = FileHandle.nullDevice
-    do { try p.run() } catch { return -1 }
+    let pipe = Pipe()
+    p.standardOutput = pipe
+    p.standardError = pipe
+    do { try p.run() } catch { return (-1, "Kon \(exe) niet starten: \(error.localizedDescription)") }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
     p.waitUntilExit()
-    return p.terminationStatus
+    let out = String(data: data, encoding: .utf8) ?? ""
+    let line = "$ \(exe) \(args.joined(separator: " "))\n(status \(p.terminationStatus))\n\(out)\n"
+    if let h = FileHandle(forWritingAtPath: SUPPORT + "/install.log") {
+        h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); h.closeFile()
+    }
+    return (p.terminationStatus, out)
 }
 
 /// Zoekt Python + server.py: eerst een dev-omgeving in de projectmap, anders de gebundelde server.
@@ -50,11 +57,20 @@ func ensureServer() {
         // Eerste keer: maak een eigen omgeving met hidapi (heeft internet en de Xcode command line tools nodig).
         statusHandler?("Eerste keer instellen: onderdelen worden geinstalleerd (ongeveer een halve minuut)...")
         try? fm.createDirectory(atPath: SUPPORT, withIntermediateDirectories: true)
-        let sys = "/usr/bin/python3"
-        if run(sys, ["-m", "venv", SUPPORT + "/venv"]) != 0
-            || run(SUPPORT + "/venv/bin/python", ["-m", "pip", "install", "--disable-pip-version-check", "-q", "hidapi"]) != 0 {
+        FileManager.default.createFile(atPath: SUPPORT + "/install.log", contents: Data())
+        var fout = ""
+        let r1 = run("/usr/bin/python3", ["-m", "venv", SUPPORT + "/venv"])
+        var ok = r1.0 == 0
+        if !ok { fout = r1.1 }
+        if ok {
+            let r2 = run(SUPPORT + "/venv/bin/python", ["-m", "pip", "install", "--disable-pip-version-check", "hidapi"])
+            ok = r2.0 == 0
+            if !ok { fout = r2.1 }
+        }
+        if !ok {
             try? fm.removeItem(atPath: SUPPORT + "/venv")
-            statusHandler?("Installeren mislukt. Controleer je internetverbinding en installeer de Xcode command line tools (Terminal: xcode-select --install). Start de app daarna opnieuw.")
+            let tail = fout.split(separator: "\n").suffix(12).joined(separator: "\n")
+            statusHandler?("Installeren mislukt.\n\nControleer je internetverbinding en installeer de Xcode command line tools (Terminal: xcode-select --install). Start de app daarna opnieuw.\n\nFoutmelding:\n\(tail.isEmpty ? "(geen uitvoer)" : tail)\n\nVolledig logboek: \(SUPPORT)/install.log")
             return
         }
     }
@@ -96,8 +112,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDe
         NSApp.activate(ignoringOtherApps: true)
         statusHandler = { msg in
             DispatchQueue.main.async {
-                let esc = msg.replacingOccurrences(of: "<", with: "&lt;")
-                self.web.loadHTMLString("<body style='background:#0a0a0a;color:#ddd;font:15px -apple-system;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;padding:40px;text-align:center'>\(esc)</body>", baseURL: nil)
+                let esc = msg.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+                self.web.loadHTMLString("<body style='background:#0a0a0a;color:#ddd;font:14px -apple-system;margin:0;padding:60px 40px;white-space:pre-wrap;line-height:1.5'>\(esc)</body>", baseURL: nil)
             }
         }
         DispatchQueue.global().async {
