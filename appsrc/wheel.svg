@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="500" height="500">
+        <defs>
+          <radialGradient id="wg-hub" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#3a3d44"/><stop offset="1" stop-color="#16171a"/></radialGradient>
+          <linearGradient id="wg-spoke" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d939c"/><stop offset="1" stop-color="#3b3f46"/></linearGradient>
+          <linearGradient id="wg-pad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d7dbe0"/><stop offset="1" stop-color="#7d838c"/></linearGradient>
+        </defs>
+        <!-- buitenste ring -->
+        <circle cx="250" cy="250" r="226" fill="none" stroke="#0b0b0d" stroke-width="46"/>
+        <circle cx="250" cy="250" r="226" fill="none" stroke="#1e1f23" stroke-width="40"/>
+        <circle cx="250" cy="250" r="226" fill="none" stroke="#2a2c31" stroke-width="3" stroke-dasharray="6 5" opacity=".8"/>
+        <circle cx="250" cy="250" r="205" fill="none" stroke="#3a3d44" stroke-width="1.5"/>
+        <!-- blauwe markering bovenaan -->
+        <rect x="237" y="10" width="26" height="62" rx="3" fill="#169be6"/>
+        <rect x="237" y="10" width="26" height="62" rx="3" fill="none" stroke="#0b6ca6" stroke-width="1.5"/>
+        <!-- spaken -->
+        <path d="M95 300 Q250 250 405 300 L392 352 Q250 320 108 352 Z" fill="url(#wg-spoke)" stroke="#23252a" stroke-width="2"/>
+        <path d="M232 292 L268 292 L276 430 Q250 438 224 430 Z" fill="url(#wg-spoke)" stroke="#23252a" stroke-width="2"/>
+        <!-- hub -->
+        <circle cx="250" cy="262" r="92" fill="url(#wg-hub)" stroke="#0d0e10" stroke-width="3"/>
+        <circle cx="250" cy="262" r="70" fill="#101114" stroke="#4a4e56" stroke-width="2"/>
+        <circle cx="250" cy="262" r="58" fill="none" stroke="#169be6" stroke-width="2" opacity=".7"/>
+        <!-- stuuricoon in hub -->
+        <g fill="none" stroke="#e8edf2" stroke-width="5" stroke-linecap="round">
+          <circle cx="250" cy="262" r="30"/>
+          <path d="M220 262 H236 M264 262 H280 M250 292 V272"/>
+        </g>
+        <circle cx="250" cy="262" r="6" fill="#e8edf2"/>
+        <!-- knoppen links/rechts -->
+        <circle cx="168" cy="244" r="20" fill="#16171a" stroke="#4a4e56" stroke-width="2"/>
+        <path d="M168 232 v24 M156 244 h24" stroke="#8d939c" stroke-width="3" stroke-linecap="round"/>
+        <g fill="#16171a" stroke="#4a4e56" stroke-width="2">
+          <circle cx="340" cy="232" r="9"/><circle cx="364" cy="252" r="9"/><circle cx="316" cy="252" r="9"/><circle cx="340" cy="272" r="9"/>
+        </g>
+        <!-- rode draaiknop -->
+        <circle cx="338" cy="330" r="26" fill="#c62a2a" stroke="#7d1717" stroke-width="3"/>
+        <circle cx="338" cy="330" r="14" fill="none" stroke="#ef6a6a" stroke-width="2"/>
+        <!-- blauwe ledjes -->
+        <g fill="#169be6"><rect x="146" y="300" width="12" height="8" rx="2"/><rect x="342" y="300" width="12" height="8" rx="2"/></g>
+        <!-- schakelflippers achter het stuur -->
+        <path d="M62 150 Q44 215 70 282 L96 268 Q80 215 90 170 Z" fill="url(#wg-pad)" stroke="#4a4e56" stroke-width="2"/>
+        <path d="M438 150 Q456 215 430 282 L404 268 Q420 215 410 170 Z" fill="url(#wg-pad)" stroke="#4a4e56" stroke-width="2"/>
+      </svg>

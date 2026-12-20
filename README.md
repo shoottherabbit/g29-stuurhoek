@@ -28,8 +28,13 @@ Open daarna http://127.0.0.1:8029. Sluit G HUB eerst af, anders kan het je inste
 ```bash
 ./build_app.sh             # maakt "G29 Stuur.app"; heeft Xcode command line tools nodig
 ```
-Voor een app-icoon: zet zelf een `wheel.png` naast het script (die staat niet in deze repo).
-De app verwijst naar de map waarin je hem bouwt; verplaats die map niet.
+Het icoon wordt getekend uit `appsrc/wheel.svg`.
+`./build_app.sh` (zonder argument) maakt een dev-app die de `.venv` in deze map gebruikt; `./build_app.sh release` maakt een zelfstandige app.
+
+## Downloaden (dmg)
+Onder **Releases** staat `G29-Stuur.dmg`. Sleep de app naar Programma's. Niet door Apple ondertekend: klik de eerste keer met rechts en kies Open.
+De eerste keer installeert de app zelf `hidapi` (internet en Xcode command line tools nodig). Instellingen worden alleen teruggezet zolang de app open is.
+`./make_dmg.sh` bouwt de dmg opnieuw.
 
 ## Licentie
 Nog niet gekozen.

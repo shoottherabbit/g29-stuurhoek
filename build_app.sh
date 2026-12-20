@@ -3,20 +3,23 @@
 set -e
 cd "$(dirname "$0")"
 PROJ="$PWD"
+# Release-build (voor een dmg): geen pad van deze machine in de app.
+[ "$1" = "release" ] && PROJ="/nonexistent"
 APP="G29 Stuur.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 sed "s|__PROJECT__|$PROJ|" appsrc/main.swift > /tmp/g29_main.swift
 swiftc -O -o "$APP/Contents/MacOS/G29Stuur" /tmp/g29_main.swift
-# Icoon uit wheel.png
-if [ -f wheel.png ]; then
+cp server.py index.html "$APP/Contents/Resources/"
+# Icoon: getekend stuur (appsrc/wheel.svg)
+swiftc -O -o /tmp/g29_icon appsrc/render_icon.swift 2>/dev/null && /tmp/g29_icon appsrc/wheel.svg /tmp/g29_icon.png && {
   IS=/tmp/g29.iconset; rm -rf $IS; mkdir $IS
   for s in 16 32 64 128 256 512; do
-    sips -z $s $s -s format png wheel.png --out $IS/icon_${s}x${s}.png >/dev/null
-    sips -z $((s*2)) $((s*2)) -s format png wheel.png --out $IS/icon_${s}x${s}@2x.png >/dev/null
+    sips -z $s $s /tmp/g29_icon.png --out $IS/icon_${s}x${s}.png >/dev/null
+    sips -z $((s*2)) $((s*2)) /tmp/g29_icon.png --out $IS/icon_${s}x${s}@2x.png >/dev/null
   done
-  iconutil -c icns $IS -o "$APP/Contents/Resources/AppIcon.icns" || true
-fi
+  iconutil -c icns $IS -o "$APP/Contents/Resources/AppIcon.icns"
+} || echo "icoon overgeslagen"
 cat > "$APP/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -34,4 +37,4 @@ cat > "$APP/Contents/Info.plist" <<PL
 </dict></plist>
 PL
 codesign --force --deep -s - "$APP" >/dev/null 2>&1 || true
-echo "klaar: $PROJ/$APP"
+echo "klaar: $PWD/$APP"

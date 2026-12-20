@@ -5,6 +5,7 @@ Start:  ./g29/bin/python server.py   ->  http://127.0.0.1:8029
 Alleen bereikbaar vanaf deze Mac (127.0.0.1).
 """
 import json
+import os
 import threading
 import time
 import hid
@@ -14,7 +15,9 @@ from pathlib import Path
 VID, PID = 0x046D, 0xC24F
 MIN_RANGE, MAX_RANGE = 40, 900
 HERE = Path(__file__).parent
-SETTINGS_FILE = HERE / "settings.json"
+DATA = Path(os.environ.get("G29_DATA", HERE))
+DATA.mkdir(parents=True, exist_ok=True)
+SETTINGS_FILE = DATA / "settings.json"
 HW_LOCK = threading.RLock()          # één gesprek tegelijk met het stuur
 settings = {}                        # laatst gekozen waarden, worden bij verbinden opnieuw toegepast
 

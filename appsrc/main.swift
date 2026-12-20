@@ -18,12 +18,54 @@ func serverUp() -> Bool {
 }
 
 var serverProc: Process?
+var statusHandler: ((String) -> Void)?
+
+let SUPPORT = FileManager.default.homeDirectoryForCurrentUser
+    .appendingPathComponent("Library/Application Support/G29 Stuur").path
+
+@discardableResult
+func run(_ exe: String, _ args: [String], cwd: String? = nil) -> Int32 {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: exe)
+    p.arguments = args
+    if let c = cwd { p.currentDirectoryURL = URL(fileURLWithPath: c) }
+    p.standardOutput = FileHandle.nullDevice
+    p.standardError = FileHandle.nullDevice
+    do { try p.run() } catch { return -1 }
+    p.waitUntilExit()
+    return p.terminationStatus
+}
+
+/// Zoekt Python + server.py: eerst een dev-omgeving in de projectmap, anders de gebundelde server.
 func ensureServer() {
     if serverUp() { return }
+    let fm = FileManager.default
+    var python = SUPPORT + "/venv/bin/python"
+    var script = (Bundle.main.resourcePath ?? "") + "/server.py"
+    var cwd = SUPPORT
+    let devPy = PROJECT + "/.venv/bin/python"
+    if fm.fileExists(atPath: devPy) && fm.fileExists(atPath: PROJECT + "/server.py") {
+        python = devPy; script = PROJECT + "/server.py"; cwd = PROJECT
+    } else if !fm.fileExists(atPath: python) {
+        // Eerste keer: maak een eigen omgeving met hidapi (heeft internet en de Xcode command line tools nodig).
+        statusHandler?("Eerste keer instellen: onderdelen worden geinstalleerd (ongeveer een halve minuut)...")
+        try? fm.createDirectory(atPath: SUPPORT, withIntermediateDirectories: true)
+        let sys = "/usr/bin/python3"
+        if run(sys, ["-m", "venv", SUPPORT + "/venv"]) != 0
+            || run(SUPPORT + "/venv/bin/python", ["-m", "pip", "install", "--disable-pip-version-check", "-q", "hidapi"]) != 0 {
+            try? fm.removeItem(atPath: SUPPORT + "/venv")
+            statusHandler?("Installeren mislukt. Controleer je internetverbinding en installeer de Xcode command line tools (Terminal: xcode-select --install). Start de app daarna opnieuw.")
+            return
+        }
+    }
     let p = Process()
-    p.executableURL = URL(fileURLWithPath: PROJECT + "/.venv/bin/python")
-    p.arguments = [PROJECT + "/server.py"]
-    p.currentDirectoryURL = URL(fileURLWithPath: PROJECT)
+    p.executableURL = URL(fileURLWithPath: python)
+    p.arguments = [script]
+    p.currentDirectoryURL = URL(fileURLWithPath: cwd)
+    var env = ProcessInfo.processInfo.environment
+    env["G29_DATA"] = SUPPORT
+    if cwd == PROJECT { env.removeValue(forKey: "G29_DATA") }
+    p.environment = env
     p.standardOutput = FileHandle.nullDevice
     p.standardError = FileHandle.nullDevice
     do { try p.run(); serverProc = p } catch {}
@@ -52,10 +94,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDe
         window.setFrameAutosaveName("G29Window")
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        statusHandler = { msg in
+            DispatchQueue.main.async {
+                let esc = msg.replacingOccurrences(of: "<", with: "&lt;")
+                self.web.loadHTMLString("<body style='background:#0a0a0a;color:#ddd;font:15px -apple-system;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;padding:40px;text-align:center'>\(esc)</body>", baseURL: nil)
+            }
+        }
         DispatchQueue.global().async {
             ensureServer()
-            for _ in 0..<20 { if serverUp() { break }; Thread.sleep(forTimeInterval: 0.5) }
-            DispatchQueue.main.async { self.load() }
+            for _ in 0..<40 { if serverUp() { break }; Thread.sleep(forTimeInterval: 0.5) }
+            DispatchQueue.main.async { if serverUp() { self.load() } }
         }
     }
 
